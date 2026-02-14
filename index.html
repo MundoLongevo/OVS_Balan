@@ -1,106 +1,161 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>OVS – Arrecadação 2026</title>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>OVS - Registro Oficial</title>
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 
 <style>
-body{margin:0;font-family:Arial;background:#eee;}
-.toolbar{background:#fff;padding:14px;text-align:center;}
-.btn{padding:14px 18px;font-size:18px;border:0;border-radius:10px;background:#0b5ed7;color:#fff;margin:6px;}
-.paper{width:min(794px,95vw);margin:20px auto;background:#f7f1df;padding:40px 24px;border-radius:8px;}
-.crest{width:130px;display:block;margin:0 auto 20px;}
-h1{font-size:22px;margin:0;text-align:center;}
-h2{font-size:20px;margin:6px 0 30px;text-align:center;}
-.months{max-width:380px;margin:0 auto;font-size:22px;}
-.row{display:flex;justify-content:space-between;margin:8px 0;}
-input{width:160px;font-size:20px;padding:6px;border-radius:6px;border:1px solid #ccc;text-align:right;}
-.total{font-weight:bold;margin-top:14px;}
-.footer{text-align:center;margin-top:30px;font-size:20px;}
+body{margin:0;font-family:Arial;background:#fff;color:#000;}
+.header{text-align:center;padding:20px;border-bottom:2px solid #ddd;}
+.header img{width:90px;margin-bottom:10px;}
+.header h1{margin:4px 0;font-size:22px;}
+.header h2{margin:4px 0;font-size:20px;}
+.header p{margin:6px 0;font-size:16px;}
+.container{max-width:900px;margin:auto;padding:20px;}
+label{font-weight:bold;display:block;margin-top:12px;}
+input,select{width:100%;padding:14px;font-size:20px;margin-top:4px;border:2px solid #ccc;border-radius:10px;}
+button{margin-top:15px;padding:14px;font-size:18px;font-weight:bold;border-radius:12px;border:none;cursor:pointer;}
+.btn-primary{background:#0b5ed7;color:#fff;width:100%;}
+.btn-secondary{background:#fff;color:#0b5ed7;border:2px solid #0b5ed7;width:100%;}
+.month-total{margin-top:20px;font-size:20px;font-weight:bold;}
+table{width:100%;margin-top:20px;border-collapse:collapse;}
+td,th{padding:10px;border-bottom:1px solid #ddd;font-size:16px;}
+th{text-align:left;}
+.footer{margin-top:40px;text-align:center;font-size:18px;}
 </style>
 </head>
+
 <body>
 
-<div class="toolbar">
-<button class="btn" onclick="gerarPDF(true)">📤 Gerar e Compartilhar no WhatsApp</button>
-<button class="btn" onclick="gerarPDF(false)">📄 Apenas Gerar PDF</button>
-</div>
-
-<div class="paper" id="printArea">
-<img src="ovs_crest.png" class="crest">
+<div class="header">
+<img src="ovs_crest.png"/>
 <h1>PARÓQUIA DE NOSSA SENHORA DO ROSÁRIO</h1>
 <h2>CAMPINA GRANDE</h2>
+<p><strong>OVS - OBRA DAS VOCAÇÕES SACERDOTAIS</strong></p>
+<p>OBJETIVO: informar a arrecadação do ano de 2026.</p>
+<p>Agradecemos a todos os contribuintes da OVS pela fidelidade a este trabalho missionário de formar nossos sacerdotes.</p>
+</div>
 
-<div class="months" id="months"></div>
+<div class="container">
+
+<label>Valor (R$)</label>
+<input id="valor" placeholder="0,00" inputmode="numeric"/>
+
+<label>Nome de quem doou</label>
+<input id="nome"/>
+
+<label>Forma</label>
+<select id="forma">
+<option>PIX</option>
+<option>Dinheiro</option>
+<option>Transferência</option>
+</select>
+
+<label>Data</label>
+<input id="data" type="date"/>
+
+<button class="btn-primary" onclick="salvar()">Salvar doação</button>
+<button class="btn-secondary" onclick="gerarPDF()">📤 Gerar PDF / WhatsApp</button>
+
+<div class="month-total" id="totalMes">Total do mês: R$ 0,00</div>
+
+<table>
+<thead>
+<tr><th>Data</th><th>Nome</th><th>Forma</th><th>Valor</th></tr>
+</thead>
+<tbody id="lista"></tbody>
+</table>
 
 <div class="footer">
-Gratidão a todos!<br>Pe. José Hermes
+<p>Gratidão a todos!</p>
+<p>Pe. José Hermes</p>
 </div>
+
 </div>
 
 <script>
-const STORAGE="ovs_2026_easy";
-const meses=["Jan","Fev","Mar","Abr","Mai","Jun","Jul.","Ago.","Set.","Out.","Nov.","Dez."];
-const container=document.getElementById("months");
+const STORAGE="ovs_doacoes_integral";
+const fmt=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
 
-function parseBR(v){return Number(v.replace(/\./g,"").replace(",",".").replace(/[^\d.-]/g,""))||0;}
-function formatBR(n){return n.toLocaleString("pt-BR",{minimumFractionDigits:2});}
+function load(){return JSON.parse(localStorage.getItem(STORAGE)||"[]");}
+function saveData(d){localStorage.setItem(STORAGE,JSON.stringify(d));}
 
-function load(){return JSON.parse(localStorage.getItem(STORAGE)||"{}");}
-function save(o){localStorage.setItem(STORAGE,JSON.stringify(o));}
+function mask(v){
+ let digits=v.replace(/\D/g,'');
+ if(!digits) return "";
+ let intPart=digits.slice(0,-2)||"0";
+ let decPart=digits.slice(-2).padStart(2,"0");
+ return Number(intPart).toLocaleString("pt-BR")+","+decPart;
+}
 
-let state=load();
-
-meses.forEach(m=>{
- let row=document.createElement("div");
- row.className="row";
- let val=state[m]||"";
- row.innerHTML=`<span>${m}</span><input value="${val}" oninput="update()">`;
- container.appendChild(row);
+document.getElementById("valor").addEventListener("input",e=>{
+ e.target.value=mask(e.target.value);
 });
 
-let totalRow=document.createElement("div");
-totalRow.className="row total";
-totalRow.innerHTML=`<span>Total</span><span>R$ <span id="total">0,00</span></span>`;
-container.appendChild(totalRow);
+function salvar(){
+ let valorStr=document.getElementById("valor").value;
+ let nome=document.getElementById("nome").value;
+ let forma=document.getElementById("forma").value;
+ let data=document.getElementById("data").value;
 
-function update(){
- let sum=0;
- document.querySelectorAll("input").forEach((i,idx)=>{
-   state[meses[idx]]=i.value;
-   sum+=parseBR(i.value);
- });
- save(state);
- document.getElementById("total").innerText=formatBR(sum);
+ let cents=parseInt(valorStr.replace(/\D/g,''))||0;
+ if(!cents||!nome||!data){alert("Preencha todos os campos.");return;}
+
+ let list=load();
+ list.push({valor:cents,nome,forma,data});
+ saveData(list);
+
+ document.getElementById("valor").value="";
+ document.getElementById("nome").value="";
+ atualizar();
 }
-update();
 
-async function gerarPDF(compartilhar){
- const area=document.getElementById("printArea");
- const canvas=await html2canvas(area,{scale:3});
+function atualizar(){
+ let list=load();
+ let tbody=document.getElementById("lista");
+ tbody.innerHTML="";
+ let total=0;
+ let mesAtual=new Date().getMonth();
+ let anoAtual=2026;
+
+ list.forEach(item=>{
+   let d=new Date(item.data);
+   if(d.getMonth()===mesAtual && d.getFullYear()===anoAtual){
+     total+=item.valor;
+     tbody.innerHTML+=`
+       <tr>
+       <td>${d.toLocaleDateString("pt-BR")}</td>
+       <td>${item.nome}</td>
+       <td>${item.forma}</td>
+       <td>${fmt.format(item.valor/100)}</td>
+       </tr>`;
+   }
+ });
+
+ document.getElementById("totalMes").innerText="Total do mês: "+fmt.format(total/100);
+}
+
+async function gerarPDF(){
+ const area=document.body;
+ const canvas=await html2canvas(area,{scale:2});
  const imgData=canvas.toDataURL("image/png");
  const {jsPDF}=window.jspdf;
  const pdf=new jsPDF("p","mm","a4");
  pdf.addImage(imgData,"PNG",0,0,210,297);
  const blob=pdf.output("blob");
-
- if(compartilhar && navigator.share){
-   const file=new File([blob],"OVS_Arrecadacao_2026.pdf",{type:"application/pdf"});
-   try{
-     await navigator.share({
-       title:"Arrecadação OVS 2026",
-       text:"Segue o relatório da OVS 2026.",
-       files:[file]
-     });
-   }catch(e){}
+ const file=new File([blob],"OVS_Relatorio_2026.pdf",{type:"application/pdf"});
+ if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:"OVS 2026"});
  }else{
-   pdf.save("OVS_Arrecadacao_2026.pdf");
+   pdf.save("OVS_Relatorio_2026.pdf");
  }
 }
+
+atualizar();
 </script>
 
 </body>
